@@ -1,0 +1,45 @@
+name: us-market
+on:
+  schedule:
+    - cron: "17 11 * * 1-5"    # 台灣時間 19:17 啟動，程式等到 21:00
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: us-market
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  evening:                     # 建立網頁，並更新 21:00–00:30
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance
+      - run: python us.py page
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - run: python us.py loop 00:30
+  night:                       # 更新 01:00–05:00
+    needs: evening
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance
+      - run: python us.py loop 05:00
