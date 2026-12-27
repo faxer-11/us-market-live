@@ -166,6 +166,8 @@ def slots(now):
 def segment(now, until):
     """回傳本段要執行的時間；until 是台北時間 HH:MM。"""
     plan = slots(now)
+    if plan[0].weekday() >= 5:                   # 週六、週日晚上沒有美股場次：只建網頁
+        return []
     if plan[0] - now > timedelta(hours=3):       # 白天手動執行：只建網頁
         return []
     h, m = map(int, until.split(":"))
