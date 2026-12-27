@@ -119,7 +119,7 @@ def build(info, data):
         rows.append(dict(name=name, code=s, price=round(now, 2), chg=round(now - prev, 2), chgp=round(chgp, 2),
                          wp=None if wp is None else round(wp, 2), p4=None if wp is None else round(wp - chgp, 2),
                          vol=round(vol / 1e4, 1), amt=round(value[s] / 1e8, 2), vr=round(vol / pv, 2) if pv else None,
-                         ind=sector, sub=sub, prank=rank[s], dd=round(dd, 1), dw=round(dw, 1), dh=round(dh, 1)))
+                         ind=sector, sub=sub, prank=rank[s], dd=round(dd, 1), dw=round(dw, 1), dh=round(dh, 1), above=dw < 0))
     rows.sort(key=lambda r: r["prank"])
     cards = []
     for sym, name in INDEXES:
@@ -206,7 +206,7 @@ tr.fav{background:#4a3c12}.hot{background:#b3262e;color:#fff}.vr{background:#c99
 <p><button id="ref">手動更新</button> <small id="st"></small></p>
 <div class="g" id="cards"></div>
 <h1>證券焦點監控</h1>
-<div><button data-f="chgp">漲幅 &gt; 3%</button><button data-f="vr">昨量比 &gt; 0.5</button><input id="q" placeholder="搜尋代碼或名稱"></div>
+<div><button data-f="chgp">漲幅 &gt; 3%</button><button data-f="dw">距周上軌% &lt; 0</button><input id="q" placeholder="搜尋代碼或名稱"></div>
 <div class="s"><table><thead><tr id="h"></tr></thead><tbody id="b"></tbody></table></div>
 <p><small>名單：S&amp;P 500 成分股中，距日上軌介於-11%～6%、距周上軌介於-11%～10%、距60日高介於-10%～10%（皆不含端點），每次更新重新計算。
 上軌＝20期均值＋2倍標準差（含目前價格）；60日高不含今日。成交值排名＝成交價×成交股數，在全部成分股中排名。漲紅跌綠。
@@ -225,11 +225,11 @@ function header(){
  +`<div class="card">各板塊漲跌幅${D.sectors.map(([n,v])=>`<div class="row"><span>${esc(n)}</span><span class="${cls(v)}">${sg(v)}%</span></div>`).join("")}</div>`;
 }
 const COL=[["name","商品"],["code","代碼"],["price","成交"],["chg","漲跌"],["chgp","漲幅%"],["wp","周漲幅%"],["p4","前四日%"],["vol","成交量(萬股)"],["vr","昨量比"],["ind","類股"],["sub","細產業"],["amt","成交值(億美元)"],["prank","成交值排名"],["dd","距日上軌%"],["dw","距周上軌%"],["dh","距60日高%"]];
-const MIN={chgp:3,vr:0.5}, on=new Set(); let key="prank",dir=1,fav=new Set();
+const TEST={chgp:r=>r.chgp>3,dw:r=>r.above}, on=new Set(); let key="prank",dir=1,fav=new Set();
 try{fav=new Set(JSON.parse(localStorage.getItem("usfav")||"[]"))}catch(e){}
 const hit=r=>r.chgp>3&&r.wp!=null&&r.wp<20&&r.vr!=null&&r.vr>1;
 function draw(){const q=$("q").value.trim().toUpperCase();
- const rows=D.rows.filter(r=>[...on].every(f=>r[f]>MIN[f])&&(!q||r.code.includes(q)||r.name.toUpperCase().includes(q)))
+ const rows=D.rows.filter(r=>[...on].every(f=>TEST[f](r))&&(!q||r.code.includes(q)||r.name.toUpperCase().includes(q)))
   .sort((a,b)=>dir*(typeof a[key]=="string"?a[key].localeCompare(b[key],"zh-Hant"):(a[key]??-1e9)-(b[key]??-1e9)));
  $("h").innerHTML=COL.map(([k,n])=>`<th data-k="${k}">${n}${k==key?(dir>0?" ▲":" ▼"):""}</th>`).join("");
  $("b").innerHTML=rows.map(r=>`<tr class="${fav.has(r.code)?"fav":""}"><td><span class="star${hit(r)?" y":""}" data-c="${esc(r.code)}">${hit(r)||fav.has(r.code)?"★":"☆"}</span> ${esc(r.name)}</td><td>${esc(r.code)}</td><td>${fm(r.price)}</td><td class="${cls(r.chg)}">${sg(r.chg)}</td><td class="${r.chgp>3?"hot":cls(r.chgp)}">${sg(r.chgp)}</td><td class="${cls(r.wp)}">${sg(r.wp)}</td><td class="${cls(r.p4)}">${sg(r.p4)}</td><td>${fm(r.vol)}</td><td class="${r.vr>=2?"vr":""}">${r.vr??"-"}</td><td>${esc(r.ind)}</td><td>${esc(r.sub)}</td><td>${fm(r.amt)}</td><td>${r.prank}</td><td>${r.dd.toFixed(1)}</td><td>${r.dw.toFixed(1)}</td><td>${r.dh.toFixed(1)}</td></tr>`).join("")||`<tr><td colspan="16">沒有符合條件的股票</td></tr>`}
