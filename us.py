@@ -13,13 +13,30 @@ SECTORS = {"能源": "^SP500-10", "原物料": "^SP500-15", "工業": "^SP500-20
            "必需消費": "^SP500-30", "醫療保健": "^SP500-35", "金融": "^SP500-40", "資訊科技": "^SP500-45",
            "通訊服務": "^SP500-50", "公用事業": "^SP500-55", "房地產": "^SP500-60"}
 
+def quote_change(sym, T):
+    """歷史日線缺資料時，改讀該指數的報價；交易日須與 T 相同。"""
+    import yfinance as yf
+    q = yf.Ticker(sym).info
+    day = datetime.fromtimestamp(q["regularMarketTime"], timezone(timedelta(hours=-5))).date().isoformat()
+    if day != T:
+        raise ValueError(f"報價日期 {day} 與 {T} 不符")
+    price, prev = q["regularMarketPrice"], q.get("regularMarketPreviousClose") or q["previousClose"]
+    return 100 * (price / prev - 1)
+
 def sector_changes(data, T):
-    """板塊指數當日漲跌幅；抓不到或日期不符則為 None，不以其他算法代替。"""
+    """板塊指數當日漲跌幅：先用日線，不足時改用報價；都失敗則為 None。"""
     out = []
     for name, sym in SECTORS.items():
         h = data.get(sym)
-        ok = h and len(h) > 1 and h[-1][0] == T
-        out.append([name, round(100 * (h[-1][1] / h[-2][1] - 1), 2) if ok else None])
+        v = None
+        if h and len(h) > 1 and h[-1][0] == T:
+            v = 100 * (h[-1][1] / h[-2][1] - 1)
+        else:
+            try:
+                v = quote_change(sym, T)
+            except Exception as e:
+                print("板塊指數抓取失敗：", name, sym, "日線最後日期", h[-1][0] if h else "無", "｜", repr(e))
+        out.append([name, None if v is None else round(v, 2)])
     return sorted(out, key=lambda x: (x[1] is None, -(x[1] or 0)))
 
 def constituents():
